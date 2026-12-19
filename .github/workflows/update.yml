@@ -1,0 +1,92 @@
+name: Update Kodi Repo
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.zip'
+      - '.github/workflows/update.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update repository files
+        run: |
+          python3 - <<'EOF'
+          import glob, hashlib, os, re, shutil, zipfile
+          import xml.etree.ElementTree as ET
+
+          def ver_key(v):
+              return tuple(int(p) if p.isdigit() else 0 for p in re.split(r'[.\-+~]', v))
+
+          def read_addon(zpath):
+              with zipfile.ZipFile(zpath, 'r') as zf:
+                  cands = [n for n in zf.namelist() if n.endswith('/addon.xml') or n == 'addon.xml']
+                  if not cands:
+                      return None
+                  cands.sort(key=lambda x: x.count('/'))
+                  raw = zf.read(cands[0]).decode('utf-8-sig')
+              root = ET.fromstring(raw)
+              aid = root.attrib.get('id', '').strip()
+              ver = root.attrib.get('version', '').strip()
+              if not aid or not ver:
+                  return None
+              cleaned = re.sub(r'^\s*<\?xml[^>]*\?>\s*', '', raw).strip()
+              return aid, ver, cleaned
+
+          os.makedirs('zips', exist_ok=True)
+
+          for root_zip in sorted(glob.glob('*.zip')):
+              info = read_addon(root_zip)
+              if not info:
+                  continue
+              aid, ver, _ = info
+              tdir = os.path.join('zips', aid)
+              os.makedirs(tdir, exist_ok=True)
+              tpath = os.path.join(tdir, f'{aid}-{ver}.zip')
+              shutil.move(root_zip, tpath)
+
+          latest = {}
+          for zpath in sorted(glob.glob('zips/*/*.zip')):
+              info = read_addon(zpath)
+              if not info:
+                  continue
+              aid, ver, cleaned = info
+              if aid not in latest or ver_key(ver) > ver_key(latest[aid][0]):
+                  latest[aid] = (ver, cleaned, zpath.replace(os.sep, '/'))
+
+          lines = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<addons>']
+          for aid in sorted(latest):
+              lines.append(latest[aid][1])
+          lines.append('</addons>\n')
+          addons_xml = '\n'.join(lines)
+
+          with open('addons.xml', 'w', encoding='utf-8', newline='\n') as f:
+              f.write(addons_xml)
+
+          md5_hex = hashlib.md5(addons_xml.encode('utf-8')).hexdigest()
+          with open('addons.xml.md5', 'w', encoding='utf-8', newline='\n') as f:
+              f.write(md5_hex)
+
+          links = [f'<li><a href="{latest[a][2]}">{os.path.basename(latest[a][2])}</a></li>' for a in sorted(latest)]
+          with open('index.html', 'w', encoding='utf-8') as f:
+              f.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Strumyk Repo</title></head><body><ul>' + ''.join(links) + '</ul></body></html>\n')
+          EOF
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Kodi repository [skip ci]"
+            git push
+          fi
