@@ -10,11 +10,20 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -76,17 +85,52 @@ jobs:
           with open('addons.xml.md5', 'w', encoding='utf-8', newline='\n') as f:
               f.write(md5_hex)
 
-          links = [f'<li><a href="{latest[a][2]}">{os.path.basename(latest[a][2])}</a></li>' for a in sorted(latest)]
-          with open('index.html', 'w', encoding='utf-8') as f:
-              f.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Strumyk Repo</title></head><body><ul>' + ''.join(links) + '</ul></body></html>\n')
+          site_dir = '_site'
+          if os.path.exists(site_dir):
+              shutil.rmtree(site_dir)
+          os.makedirs(site_dir, exist_ok=True)
+
+          shutil.copy('addons.xml', os.path.join(site_dir, 'addons.xml'))
+          shutil.copy('addons.xml.md5', os.path.join(site_dir, 'addons.xml.md5'))
+
+          html_lines = [
+              '<!DOCTYPE html>',
+              '<html>',
+              '<head><meta charset="utf-8"><title>Index of /</title></head>',
+              '<body>',
+              '<h1>Index of /</h1>',
+              '<pre>',
+          ]
+          ordered_ids = sorted(latest.keys(), key=lambda x: (0 if x.startswith('repository.') else 1, x))
+          for aid in ordered_ids:
+              zsrc = latest[aid][2]
+              fname = os.path.basename(zsrc)
+              shutil.copy(zsrc, os.path.join(site_dir, fname))
+              html_lines.append(f'<a href="{fname}">{fname}</a>')
+          html_lines.extend(['</pre>', '</body>', '</html>', ''])
+
+          with open(os.path.join(site_dir, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
+              f.write('\n'.join(html_lines))
           EOF
 
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A -- ':!_site'
           if ! git diff --cached --quiet; then
             git commit -m "Update Kodi repository [skip ci]"
             git push
           fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
