@@ -1,3 +1,38 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
+<addon id="plugin.video.strumykk" name="Strumyk Sport" version="1.4.0" provider-name="KodiUser">
+    <requires>
+        <import addon="xbmc.python" version="3.0.1"/>
+        <import addon="script.module.requests" version="2.27.1"/>
+        <import addon="inputstream.adaptive" optional="true"/>
+        <import addon="script.module.resolveurl" optional="true"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="pl_PL">Transmisje sportowe na żywo</summary>
+        <summary lang="en_GB">Live sports streams</summary>
+        <description lang="pl_PL">Wtyczka wideo do Kodi 21 (Omega) do przeglądania kategorii i odtwarzania transmisji sportowych z konfigurowalnego adresu bazowego.</description>
+        <description lang="en_GB">Kodi 21 (Omega) video plugin for browsing sports categories and playing streams from a configurable base URL.</description>
+        <platform>all</platform>
+        <license>MIT</license>
+    </extension>
+</addon>
+<addon id="repository.strumykk" name="Strumyk Sport Repo" version="1.0.0" provider-name="rafciu27-lab">
+    <extension point="xbmc.addon.repository" name="Strumyk Sport Repo">
+        <dir>
+            <info compressed="false">https://raw.githubusercontent.com/rafciu27-lab/strumyk-repo/main/addons.xml</info>
+            <checksum>https://raw.githubusercontent.com/rafciu27-lab/strumyk-repo/main/addons.xml.md5</checksum>
+            <datadir zip="true">https://raw.githubusercontent.com/rafciu27-lab/strumyk-repo/main/zips/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="pl_PL">Repozytorium wtyczki Strumyk Sport</summary>
+        <summary lang="en_GB">Strumyk Sport Add-on Repository</summary>
+        <description lang="pl_PL">Automatyczne aktualizacje dla wtyczki Strumyk Sport na Kodi 21 (Omega).</description>
+        <description lang="en_GB">Automatic updates for Strumyk Sport add-on on Kodi 21 (Omega).</description>
+        <platform>all</platform>
+    </extension>
+</addon>
 </addons>
